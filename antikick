@@ -1,0 +1,281 @@
+
+local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+
+local LP = Players.LocalPlayer
+
+local STATE = {
+    enabled = true,
+    blockShutdown = true,
+    blockTeleport = true,
+    log = {}
+}
+
+-- ================= 1. UI ĐIỀU KHIỂN =================
+local function getParent()
+    if type(gethui) == "function" then
+        local ok, hui = pcall(gethui)
+        if ok and hui then return hui end
+    end
+    local ok, core = pcall(function() return game:GetService("CoreGui") end)
+    if ok and core then
+        local can = pcall(function()
+            local t = Instance.new("Folder"); t.Parent = core; t:Destroy()
+        end)
+        if can then return core end
+    end
+    return LP:WaitForChild("PlayerGui")
+end
+
+local parent = getParent()
+local old = parent:FindFirstChild("NSMOD_AntiKick")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "NSMOD_AntiKick"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 2147483647
+gui.IgnoreGuiInset = true
+gui.Parent = parent
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 220, 0, 180)
+frame.Position = UDim2.new(0, 20, 0, 100)
+frame.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = frame
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 220, 120)
+stroke.Thickness = 1.5
+stroke.Parent = frame
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 28)
+header.BackgroundColor3 = Color3.fromRGB(18, 30, 22)
+header.BorderSizePixel = 0
+header.Active = true
+header.Parent = frame
+
+local hc = Instance.new("UICorner")
+hc.CornerRadius = UDim.new(0, 8)
+hc.Parent = header
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -34, 1, 0)
+title.Position = UDim2.new(0, 8, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Anti-Kick ON"
+title.TextColor3 = Color3.fromRGB(0, 220, 120)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 13
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 22, 0, 22)
+closeBtn.Position = UDim2.new(1, -25, 0, 3)
+closeBtn.BackgroundColor3 = Color3.fromRGB(230, 50, 80)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 11
+closeBtn.BorderSizePixel = 0
+closeBtn.Parent = header
+local cc = Instance.new("UICorner")
+cc.CornerRadius = UDim.new(0, 5)
+cc.Parent = closeBtn
+closeBtn.MouseButton1Click:Connect(function() gui:Destroy() end)
+
+local logLabel = Instance.new("TextLabel")
+logLabel.Size = UDim2.new(1, -16, 0, 90)
+logLabel.Position = UDim2.new(0, 8, 0, 34)
+logLabel.BackgroundTransparency = 1
+logLabel.Text = "Chưa có kick bị chặn."
+logLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+logLabel.Font = Enum.Font.Code
+logLabel.TextSize = 10
+logLabel.TextWrapped = true
+logLabel.TextXAlignment = Enum.TextXAlignment.Left
+logLabel.TextYAlignment = Enum.TextYAlignment.Top
+logLabel.Parent = frame
+
+local function pushLog(msg)
+    table.insert(STATE.log, 1, msg)
+    if #STATE.log > 6 then table.remove(STATE.log) end
+    logLabel.Text = table.concat(STATE.log, "\n")
+end
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0, 100, 0, 26)
+toggleBtn.Position = UDim2.new(0, 8, 0, 142)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(30, 120, 70)
+toggleBtn.Text = "Anti-Kick ON"
+toggleBtn.TextColor3 = Color3.new(1, 1, 1)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 11
+toggleBtn.BorderSizePixel = 0
+toggleBtn.Parent = frame
+local tc = Instance.new("UICorner")
+tc.CornerRadius = UDim.new(0, 5)
+tc.Parent = toggleBtn
+
+toggleBtn.MouseButton1Click:Connect(function()
+    STATE.enabled = not STATE.enabled
+    toggleBtn.Text = STATE.enabled and "Anti-Kick ON" or "Anti-Kick OFF"
+    toggleBtn.BackgroundColor3 = STATE.enabled and Color3.fromRGB(30, 120, 70) or Color3.fromRGB(90, 40, 40)
+    title.Text = STATE.enabled and "Anti-Kick ON" or "Anti-Kick OFF"
+    title.TextColor3 = STATE.enabled and Color3.fromRGB(0, 220, 120) or Color3.fromRGB(200, 60, 60)
+end)
+
+local clearBtn = Instance.new("TextButton")
+clearBtn.Size = UDim2.new(0, 100, 0, 26)
+clearBtn.Position = UDim2.new(0, 112, 0, 142)
+clearBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 90)
+clearBtn.Text = "Clear Log"
+clearBtn.TextColor3 = Color3.new(1, 1, 1)
+clearBtn.Font = Enum.Font.GothamBold
+clearBtn.TextSize = 11
+clearBtn.BorderSizePixel = 0
+clearBtn.Parent = frame
+local cc2 = Instance.new("UICorner")
+cc2.CornerRadius = UDim.new(0, 5)
+cc2.Parent = clearBtn
+clearBtn.MouseButton1Click:Connect(function()
+    STATE.log = {}
+    logLabel.Text = "Chưa có kick bị chặn."
+end)
+
+-- Kéo thả
+local dragging, dragStart, frameStart
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = Vector2.new(input.Position.X, input.Position.Y)
+        frameStart = frame.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = Vector2.new(input.Position.X, input.Position.Y) - dragStart
+        frame.Position = UDim2.new(frameStart.X.Scale, frameStart.X.Offset + d.X, frameStart.Y.Scale, frameStart.Y.Offset + d.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- ================= 2. HOOK CÁC HÀM KICK =================
+local function safeClosure(fn)
+    if type(newcclosure) == "function" then
+        local ok, w = pcall(newcclosure, fn)
+        if ok and type(w) == "function" then return w end
+    end
+    return fn
+end
+
+local function blockKick(reason, source)
+    if not STATE.enabled then return end
+    local msg = string.format("[%s] Chặn kick: %s", source, tostring(reason):sub(1, 80))
+    pushLog(msg)
+    warn("[ANTI-KICK] " .. msg)
+end
+
+-- 2.1 Hook LocalPlayer.Kick nếu executor hỗ trợ
+if type(hookfunction) == "function" and LP and LP.Kick then
+    pcall(function()
+        local oldKick = LP.Kick
+        hookfunction(oldKick, safeClosure(function(self, reason)
+            if self == LP then
+                blockKick(reason or "unknown", "LocalPlayer:Kick")
+                return
+            end
+            return oldKick(self, reason)
+        end))
+    end)
+end
+
+-- 2.2 Hook metamethod __namecall để bắt Kick từ script khác / remote
+if type(hookmetamethod) == "function" then
+    pcall(function()
+        local oldNamecall
+        oldNamecall = hookmetamethod(game, "__namecall", safeClosure(function(self, ...)
+            local method = getnamecallmethod()
+            if STATE.enabled and method == "Kick" and (self == LP or (self and self == Players.LocalPlayer)) then
+                local args = {...}
+                blockKick(args[1] or "unknown", "__namecall Kick")
+                return
+            end
+            if STATE.blockShutdown and method == "Shutdown" and self == game then
+                blockKick("game:Shutdown", "__namecall Shutdown")
+                return
+            end
+            if STATE.blockTeleport and method == "Teleport" and self == TeleportService then
+                local args = {...}
+                -- Chỉ chặn teleport nếu không có chỉ dẫn rõ ràng (tránh chặn teleport bình thường)
+                blockKick(args[2] or "Teleport", "__namecall Teleport")
+                return
+            end
+            return oldNamecall(self, ...)
+        end))
+    end)
+end
+
+-- 2.3 Hook TeleportService.Teleport để chặn teleport khỏi game
+if type(hookfunction) == "function" then
+    pcall(function()
+        local oldTeleport = TeleportService.Teleport
+        hookfunction(oldTeleport, safeClosure(function(self, placeId, ...)
+            if STATE.enabled and STATE.blockTeleport then
+                blockKick("Teleport to " .. tostring(placeId), "TeleportService")
+                return
+            end
+            return oldTeleport(self, placeId, ...)
+        end))
+    end)
+end
+
+-- 2.4 Hook game:Shutdown (nếu có)
+if type(hookfunction) == "function" then
+    pcall(function()
+        local oldShutdown = game.Shutdown
+        if oldShutdown then
+            hookfunction(oldShutdown, safeClosure(function(self, ...)
+                if STATE.enabled and STATE.blockShutdown then
+                    blockKick("game:Shutdown", "Shutdown")
+                    return
+                end
+                return oldShutdown(self, ...)
+            end))
+        end
+    end)
+end
+
+-- 2.5 Dự phòng: Hook __index để bắt việc gọi game.Players.LocalPlayer:Kick
+if type(hookmetamethod) == "function" then
+    pcall(function()
+        local oldIndex
+        oldIndex = hookmetamethod(game, "__index", safeClosure(function(self, key)
+            if STATE.enabled and key == "Kick" and self == LP then
+                return function(_, reason)
+                    blockKick(reason or "unknown", "__index Kick")
+                    return
+                end
+            end
+            return oldIndex(self, key)
+        end))
+    end)
+end
+
+pushLog("Anti-Kick đã khởi chạy.")
+warn("[NSMOD ANTI-KICK] Đã kích hoạt. UI hiển thị trong " .. parent.Name)
