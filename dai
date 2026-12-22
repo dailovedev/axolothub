@@ -298,7 +298,7 @@ local FUNCTIONS = {
      { name = "RealKid Hop",     url = "https://api.luaw.dev/files/v2/loaders/7e75eadf438a8d8fe2f3a524da6fb18a.lua"  },
      { name = "RealKid Kaitun",     url = "https://raw.githubusercontent.com/dailovedev/axolothub/main/realkidkaitun"  },
      { name = "Night Hop Boss",     url = "https://nighthub.site/HopScript.lua"  },
-     { name = "Njr Hop Boss",     url = "https://rjr-loader.top/script/loader"  },
+     { name = "Anti Kick",     url = "https://raw.githubusercontent.com/dailovedev/axolothub/main/antikick"  },
 
 }
 
