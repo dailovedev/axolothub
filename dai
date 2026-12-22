@@ -295,7 +295,7 @@ end
 local FUNCTIONS = {
     { name = "RealKid",     url = "https://raw.githubusercontent.com/realkidhub/realkid/refs/heads/main/main.lua"  },
     { name = "Kaitun Lucious",    url = "https://raw.githubusercontent.com/dailovedev/axolothub/refs/heads/main/KaitunLucious" },
-     { name = "RealKid",     url = "https://raw.githubusercontent.com/dailovedev/axolothub/main/hoprealkid"  },
+     { name = "RealKid Hop",     url = "loadstring(game:HttpGet("https://api.luaw.dev/files/v2/loaders/7e75eadf438a8d8fe2f3a524da6fb18a.lua"))()"  },
 
 }
 
