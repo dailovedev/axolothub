@@ -1,0 +1,450 @@
+-- =========================================================
+-- NSMOD AUTO-REJOIN (FUNCTION-FOCUSED)
+-- Core: anti-kick / disconnect / persistent / fix-stuck
+-- =========================================================
+
+local Players          = game:GetService("Players")
+local Lighting         = game:GetService("Lighting")
+local TeleportService  = game:GetService("TeleportService")
+local UserInputService = game:GetService("UserInputService")
+local HttpService      = game:GetService("HttpService")
+local NetworkClient    = game:GetService("NetworkClient")
+
+local LP         = Players.LocalPlayer
+local PLACE_ID   = game.PlaceId
+local JOB_ID     = game.JobId
+local STATE_FILE = "nsmod_rejoin_state.json"
+local SCRIPT_FILE = "nsmod_auto_rejoin.lua"
+
+-- =========================================================
+-- [1] STATE: load / save / persistence
+-- =========================================================
+
+local DEFAULT_STATE = {
+    enabled      = true,
+    fixStuck     = true,
+    totalRejoins = 0,
+    lastRejoinTs = 0,
+    lastReason   = "",
+}
+
+local function loadState()
+    local ok, raw = pcall(function()
+        if type(readfile) == "function" and type(isfile) == "function" and isfile(STATE_FILE) then
+            return readfile(STATE_FILE)
+        end
+    end)
+    if ok and type(raw) == "string" and #raw > 0 then
+        local ok2, tbl = pcall(function() return HttpService:JSONDecode(raw) end)
+        if ok2 and type(tbl) == "table" then
+            for k, v in pairs(DEFAULT_STATE) do
+                if tbl[k] == nil then tbl[k] = v end
+            end
+            return tbl
+        end
+    end
+    return { enabled = DEFAULT_STATE.enabled, fixStuck = DEFAULT_STATE.fixStuck, totalRejoins = 0, lastRejoinTs = 0, lastReason = "" }
+end
+
+local function saveState(state)
+    pcall(function()
+        if type(writefile) == "function" then
+            writefile(STATE_FILE, HttpService:JSONEncode(state))
+        end
+    end)
+end
+
+local STATE = loadState()
+
+local function log(msg)
+    print("[REJOIN] " .. tostring(msg))
+end
+
+local function now() return os.time() end
+
+-- =========================================================
+-- [2] SAFE CLOSURE (chống Executor không hỗ trợ newcclosure)
+-- =========================================================
+
+local function wrap(fn)
+    if type(newcclosure) == "function" then
+        local ok, w = pcall(newcclosure, fn)
+        if ok and type(w) == "function" then return w end
+    end
+    return fn
+end
+
+-- =========================================================
+-- [3] CORE: teleport / rejoin
+-- =========================================================
+
+local REJOIN_COOLDOWN = 3
+local _rejoinBusy = false
+
+local function doRejoin(reason)
+    -- 3.1 check state
+    if not STATE.enabled then return end
+    if _rejoinBusy then return end
+    if now() - STATE.lastRejoinTs < REJOIN_COOLDOWN then return end
+
+    -- 3.2 update state
+    _rejoinBusy = true
+    STATE.lastRejoinTs = now()
+    STATE.totalRejoins = STATE.totalRejoins + 1
+    STATE.lastReason = tostring(reason)
+    saveState(STATE)
+    log(string.format("#%d [%s] → teleport", STATE.totalRejoins, STATE.lastReason))
+
+    -- 3.3 attempt teleport: ưu tiên place, fallback place+job
+    task.spawn(function()
+        task.wait(0.2)
+        local ok = pcall(function() TeleportService:Teleport(PLACE_ID, LP) end)
+        if not ok then
+            task.wait(0.8)
+            pcall(function() TeleportService:TeleportToPlaceInstance(PLACE_ID, JOB_ID, LP) end)
+        end
+        task.wait(1)
+        _rejoinBusy = false
+    end)
+end
+
+-- =========================================================
+-- [4] CORE: fix stuck (unanchor + reset hum + network owner)
+-- =========================================================
+
+local function unanchorCharacter(char)
+    if not char then return end
+    for _, d in ipairs(char:GetDescendants()) do
+        if d:IsA("BasePart") and d.Anchored then
+            d.Anchored = false
+        end
+    end
+end
+
+local function resetHumanoid(char)
+    if not char then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if not hum then return end
+    hum.PlatformStand = false
+    hum.Sit = false
+    if hum.Health > 0 then
+        hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+        task.wait(0.15)
+        hum:ChangeState(Enum.HumanoidStateType.Running)
+    end
+end
+
+local function setNetworkOwner(char)
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if hrp and hrp.SetNetworkOwner then
+        pcall(function() hrp:SetNetworkOwner(LP) end)
+    end
+end
+
+local function fixCharacter(char)
+    if not STATE.fixStuck or not char then return end
+    task.wait(0.5)
+    pcall(unanchorCharacter, char)
+    pcall(resetHumanoid, char)
+    pcall(setNetworkOwner, char)
+    log("fix-stuck applied")
+end
+
+-- =========================================================
+-- [5] CORE: hooks — detect & intercept kick/disconnect
+-- =========================================================
+
+local function hookKick()
+    if type(hookfunction) ~= "function" or not LP or not LP.Kick then return end
+    local old = LP.Kick
+    hookfunction(old, wrap(function(self, reason)
+        if self == LP and STATE.enabled then
+            doRejoin("Kick:" .. tostring(reason))
+            return
+        end
+        return old(self, reason)
+    end))
+end
+
+local function hookDisconnect()
+    if type(hookfunction) ~= "function" or not NetworkClient or not NetworkClient.Disconnect then return end
+    local old = NetworkClient.Disconnect
+    hookfunction(old, wrap(function(self, ...)
+        if STATE.enabled then
+            doRejoin("Disconnect1030")
+            return
+        end
+        return old(self, ...)
+    end))
+end
+
+local function hookShutdown()
+    if type(hookfunction) ~= "function" or not game.Shutdown then return end
+    local old = game.Shutdown
+    hookfunction(old, wrap(function(self, ...)
+        if STATE.enabled then
+            doRejoin("Shutdown")
+            return
+        end
+        return old(self, ...)
+    end))
+end
+
+local function hookNamecall()
+    if type(hookmetamethod) ~= "function" then return end
+    local old
+    old = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+        local m = getnamecallmethod()
+        if STATE.enabled then
+            if m == "Kick" and self == LP then
+                doRejoin("Kick(namecall)")
+                return
+            elseif m == "Disconnect" then
+                doRejoin("Disconnect(namecall)")
+                return
+            end
+        end
+        return old(self, ...)
+    end))
+end
+
+local function hookAnchored()
+    if type(hookmetamethod) ~= "function" then return end
+    local old
+    old = hookmetamethod(game, "__newindex", wrap(function(self, key, val)
+        if STATE.enabled and STATE.fixStuck and key == "Anchored" and val == true then
+            local char = LP.Character
+            if char and self:IsDescendantOf(char) then
+                return
+            end
+        end
+        return old(self, key, val)
+    end))
+end
+
+local function hookAncestry()
+    LP.AncestryChanged:Connect(function(_, parent)
+        if not parent and STATE.enabled then
+            doRejoin("AncestryChanged")
+        end
+    end)
+end
+
+local function installAllHooks()
+    pcall(hookKick)
+    pcall(hookDisconnect)
+    pcall(hookShutdown)
+    pcall(hookNamecall)
+    pcall(hookAnchored)
+    pcall(hookAncestry)
+    log("hooks installed")
+end
+
+-- =========================================================
+-- [6] CORE: re-arm script after teleport
+-- =========================================================
+
+local function rearmAfterTeleport()
+    pcall(function()
+        local src = nil
+        if type(readfile) == "function" and type(isfile) == "function" and isfile(SCRIPT_FILE) then
+            src = readfile(SCRIPT_FILE)
+        end
+        if not src then return end
+
+        if type(queue_on_teleport) == "function" then
+            queue_on_teleport(src)
+            log("re-arm via queue_on_teleport")
+        elseif type(syn) == "table" and type(syn.queue_on_teleport) == "function" then
+            syn.queue_on_teleport(src)
+            log("re-arm via syn.queue_on_teleport")
+        elseif type(queueonteleport) == "function" then
+            queueonteleport(src)
+            log("re-arm via queueonteleport")
+        end
+    end)
+end
+
+-- =========================================================
+-- [7] CORE: auto-optimize (chạy 1 lần, < 1s, không loop)
+-- =========================================================
+
+local function autoOptimize()
+    task.spawn(function()
+        pcall(function()
+            if settings and settings().Rendering then
+                settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+            end
+        end)
+        pcall(function()
+            Lighting.GlobalShadows = false
+            Lighting.FogEnd = 1e6
+        end)
+        pcall(function()
+            for _, v in ipairs(Lighting:GetChildren()) do
+                if v:IsA("PostEffect") then v:Enabled = false end
+            end
+        end)
+        pcall(function()
+            local t = workspace:FindFirstChildOfClass("Terrain")
+            if t then
+                t.WaterWaveSize = 0
+                t.WaterWaveSpeed = 0
+                t.WaterReflectance = 0
+                t.WaterTransparency = 1
+            end
+        end)
+    end)
+end
+
+-- =========================================================
+-- [8] CORE: init sequence
+-- =========================================================
+
+local function initCharacterHooks()
+    if LP.Character then
+        fixCharacter(LP.Character)
+    end
+    LP.CharacterAdded:Connect(function(char)
+        task.wait(0.6)
+        fixCharacter(char)
+    end)
+end
+
+-- =========================================================
+-- [9] UI — single toggle, minimal, draggable
+-- =========================================================
+
+local function resolveParent()
+    if type(gethui) == "function" then
+        local ok, hui = pcall(gethui)
+        if ok and hui then return hui end
+    end
+    local ok, core = pcall(function() return game:GetService("CoreGui") end)
+    if ok and core then
+        local can = pcall(function()
+            local t = Instance.new("Folder"); t.Parent = core; t:Destroy()
+        end)
+        if can then return core end
+    end
+    return LP:WaitForChild("PlayerGui")
+end
+
+local function buildUI()
+    local parent = resolveParent()
+    local old = parent:FindFirstChild("NSMOD_AutoRejoin")
+    if old then old:Destroy() end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "NSMOD_AutoRejoin"
+    gui.ResetOnSpawn = false
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    gui.DisplayOrder = 2147483647
+    gui.IgnoreGuiInset = true
+    gui.Parent = parent
+
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 180, 0, 84)
+    frame.Position = UDim2.new(0, 18, 0, 100)
+    frame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+    frame.BorderSizePixel = 0
+    frame.Active = true
+    frame.Parent = gui
+
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 10)
+    c.Parent = frame
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = STATE.enabled and Color3.fromRGB(0, 220, 120) or Color3.fromRGB(220, 60, 60)
+    stroke.Thickness = 1.5
+    stroke.Parent = frame
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -16, 0, 20)
+    title.Position = UDim2.new(0, 8, 0, 4)
+    title.BackgroundTransparency = 1
+    title.Text = "Auto Rejoin"
+    title.TextColor3 = Color3.fromRGB(0, 220, 120)
+    title.Font = Enum.Font.GothamBold
+    title.TextSize = 12
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = frame
+
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.new(1, -16, 0, 28)
+    toggle.Position = UDim2.new(0, 8, 0, 26)
+    toggle.BackgroundColor3 = STATE.enabled and Color3.fromRGB(30, 120, 70) or Color3.fromRGB(90, 40, 40)
+    toggle.Text = STATE.enabled and "ON" or "OFF"
+    toggle.TextColor3 = Color3.new(1, 1, 1)
+    toggle.Font = Enum.Font.GothamBold
+    toggle.TextSize = 13
+    toggle.BorderSizePixel = 0
+    toggle.Parent = frame
+
+    local tc = Instance.new("UICorner")
+    tc.CornerRadius = UDim.new(0, 6)
+    tc.Parent = toggle
+
+    local counter = Instance.new("TextLabel")
+    counter.Size = UDim2.new(1, -16, 0, 20)
+    counter.Position = UDim2.new(0, 8, 0, 58)
+    counter.BackgroundTransparency = 1
+    counter.Text = "Rejoins: " .. STATE.totalRejoins
+    counter.TextColor3 = Color3.fromRGB(180, 180, 180)
+    counter.Font = Enum.Font.Code
+    counter.TextSize = 10
+    counter.TextXAlignment = Enum.TextXAlignment.Left
+    counter.Parent = frame
+
+    toggle.MouseButton1Click:Connect(function()
+        STATE.enabled = not STATE.enabled
+        toggle.Text = STATE.enabled and "ON" or "OFF"
+        toggle.BackgroundColor3 = STATE.enabled and Color3.fromRGB(30, 120, 70) or Color3.fromRGB(90, 40, 40)
+        stroke.Color = STATE.enabled and Color3.fromRGB(0, 220, 120) or Color3.fromRGB(220, 60, 60)
+        saveState(STATE)
+        log("toggle " .. toggle.Text)
+    end)
+
+    -- drag
+    local dragging, dragStart, frameStart
+    frame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = Vector2.new(input.Position.X, input.Position.Y)
+            frameStart = frame.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local d = Vector2.new(input.Position.X, input.Position.Y) - dragStart
+            frame.Position = UDim2.new(frameStart.X.Scale, frameStart.X.Offset + d.X, frameStart.Y.Scale, frameStart.Y.Offset + d.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+
+    -- update counter mỗi 2s (rất nhẹ)
+    task.spawn(function()
+        while true do
+            task.wait(2)
+            counter.Text = "Rejoins: " .. STATE.totalRejoins
+        end
+    end)
+end
+
+-- =========================================================
+-- [10] BOOT
+-- =========================================================
+
+autoOptimize()
+installAllHooks()
+initCharacterHooks()
+rearmAfterTeleport()
+buildUI()
+
+log(string.format("booted | enabled=%s | rejoins=%d", tostring(STATE.enabled), STATE.totalRejoins))
