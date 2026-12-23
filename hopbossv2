@@ -1,1 +1,7 @@
-https://pastefy.app/kupUuSOU/raw
+getgenv().Config = {
+    ["Team"] = "Marines", -- "Marines" or "Pirates"
+    Settings = {
+        Bosses = "Dough King" -- Tyrant of the Skies, Dough King, rip_indra, Soul Reaper ,Darkbeard, Cursed Captain
+    }
+}
+loadstring(game:HttpGet("https://raw.githubusercontent.com/godhnam/Script-Free/refs/heads/main/KaitunBoss.Vip"))()
