@@ -1,4 +1,4 @@
-getgenv().LH_Key = ""
+getgenv().LH_Key = "LUCIOUS-9A72-E5BE-07CD"
 
 getgenv().KaitunV4 = {
     Main = {"MainAccount"},
