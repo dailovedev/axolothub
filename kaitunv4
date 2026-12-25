@@ -1,0 +1,17 @@
+getgenv().LH_Key = ""
+
+getgenv().KaitunV4 = {
+    Main = {"MainAccount"},
+    Support = {"Support1", "Support2"},
+    FollowMain = true,
+    MainHide = true,
+    ResetDelay = 3,
+    AutoRace = true,
+    AutoRaid = true,
+    Raid = "Flame",
+    Team = "Pirates",
+    TweenSpeed = 300,
+    FPS = 60,
+}
+
+loadstring(game:HttpGet("https://raw.githubusercontent.com/kairvip903/Autoracev4Lucious/main/KaitunRaceV4"))()
