@@ -4,8 +4,8 @@ getgenv().Get6V3ConfigId = "g6_de622b7c7acbf6ab239203438de2610a" -- web
 getgenv().Kurinian = getgenv().Kurinian or {
     BlackScreen = false,
     AttackPlayer = {
-        HopAccountHelp = false,
-        AcccountHelp = {"TenAccHelp"},
+        HopAccountHelp = true,
+        AcccountHelp = {"WNL_FROST"},
         AcccountHelpPos = {-36.9299126, 72.9902725, 462.612091},
     },
 }
