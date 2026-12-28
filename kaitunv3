@@ -1,9 +1,2 @@
-repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer
-getgenv().KurinianKey = "Kurinian-Premium-UMTBP4JK"
-Config = {
-    Select = "Kata", -- "Kata" / "Tyrant"
-    MaxFrag = 1000000, 
-    Team = "Pirates",
-    TweenSpeed = 250,
-}
-loadstring(game:HttpGet("https://bot.kurinian-hub.xyz/files/v2/loaders/FarmFrag.lua"))()
+getgenv().Key = "XINCHAOMAYNI"
+loadstring(game:HttpGet("https://raw.githubusercontent.com/realkidhub/realkid/refs/heads/main/main.lua"))()
