@@ -1,34 +1,24 @@
-repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer
-getgenv().KurinianKey = "Kurinian-Premium-UMTBP4JK"
-getgenv().UserConfig = {
-    ChangeRaceUp    = { -- if race done tier change , must have race v3
-        Enable = false,
-        Race = {}, -- "Human", "Mink", "Fishman", "Skypiea", "Ghoul", "Cyborg", "Draco"
+getgenv().config = {
+    Key = "KEYNAYLAKEYFAKE", -- Paste your key here
+    Language = "vi", -- "vi" / "en"
+    Enabled = true,
+    FPS = 60,
+    TweenSpeed = 200, -- Maximum 200
+    Team = "Marines",
+    AutoTrial = true,
+    AutoUpgradeRace = true,
+    Main = {
+        Account = {"ChiefGarnet9746"}, --Usernames ex: {"ccc","lol"}
+        Tier = 5,
+        Gear = "A-B-A", -- A = Red, B = Blue
     },
-    ["Auto Up Gear Change"] = false,
-    ["Help Change Race"] = true,
-    ["Help Change Race Allowed"] = {}, -- empty = any unlocked V3 race
-    ["Help Change Race Max Rolls"] = 5,
-    ConfigName      = "",
-    Hop = "API", -- "API" / "Roblox"
-    HopMethod = "FullMoon", -- "NearMoon" / "FullMoon"
-    HoldServer = false, -- true = Help holds server when not Full Moon (wait or external hop)
-    ["Max Player Join"] = 9, 
-    ["Best Combo"] = true, -- Shark Trial
-    ["Auto Pull Lever"] = true,
-    GearMode = "shared", -- "shared" | "per_race"
-    Gear = "A-B-B",
-    GearByRace = { Human = "A-B-B", Mink = "A-B-B", Fishman = "A-B-B", Skypiea = "A-B-B", Ghoul = "A-B-B", Cyborg = "A-B-B" },
-    ConfigId = "",
-    Token = "",
-    Tier = 5,
-    BoostFPS        = true,
-    ["Ultra Blur"] = true,
-    ["Ultra Blur Size"] = 56,
-    FPS             = 15,
-    CaptureGear     = false, 
-    ["Farm Fragments"] = { CakePrince = true, MinFragments = 5000 },
-    Webhook = { Url = "", DoneTrial = true, DoneTier = true, Tier = 5 },
-    ["Training Islands"] = { "Tiki Outpost", "Ice Cream Island", "Haunted Castle", "Peanut Island" },
+    Help = { Account = {"theocooper432","WNL_FROST"}, Reset = false },-- Usernames ex: {"ccc","lol"}
+    Fruit = { Random = true, Store = true },
+    Webhook = { Enabled = false, Url = "", PingMode = "Không ping", UserId = "" },
+    trainingAreas = "Bone", -- "Bone" or "Cake"
+    HopNear = true, -- Hop when another player is within 500 studs during training
+    HopFullMoon = true, -- Search Full Moon first when ready for Trial
+    HopNearFullMoon = false, -- Search Near Full Moon (up to ~6 min early) if enabled
+
 }
-loadstring(game:HttpGet("https://bot.kurinian-hub.xyz/files/v2/loaders/KaitunV4.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/realkidhub/realkid/refs/heads/main/RealKidKaiTunV4.lua"))()
