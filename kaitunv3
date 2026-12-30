@@ -3,11 +3,11 @@ getgenv().KurinianKey = "Kurinian-Premium-UMTBP4JK"
 getgenv().UserConfig = {
     ChangeRaceUp    = { -- if race done tier change , must have race v3
         Enable = true,
-        Race = {"Human", "Mink", "Skypiea", "Ghoul", "Cyborg", "Fishman"}, -- "Human", "Mink", "Fishman", "Skypiea", "Ghoul", "Cyborg", "Draco"
+        Race = {"Human", "Mink", "Skypiea", "Ghoul", "Cyborg"}, -- "Human", "Mink", "Fishman", "Skypiea", "Ghoul", "Cyborg", "Draco"
     },
     ["Auto Up Gear Change"] = true,
     ["Help Change Race"] = true,
-    ["Help Change Race Allowed"] = {"Human", "Mink", "Skypiea", "Ghoul", "Cyborg", "Fishman"}, -- empty = any unlocked V3 race
+    ["Help Change Race Allowed"] = {"Human", "Mink", "Skypiea", "Ghoul", "Cyborg"}, -- empty = any unlocked V3 race
     ["Help Change Race Max Rolls"] = 5,
     ConfigName      = "Kaitun",
     Hop = "API", -- "API" / "Roblox"
