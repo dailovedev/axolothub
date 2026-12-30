@@ -1,2 +1,2 @@
-getgenv().Key = "KEYNAYLAKEYFAKE222"
-loadstring(game:HttpGet("https://raw.githubusercontent.com/realkidhub/realkid/refs/heads/main/main.lua"))()
+script_key = "LUCIOUS-735D-8CB1-C740" -- Normal = Free
+loadstring(game:HttpGet("https://raw.githubusercontent.com/kairvip903/minhtuandzyeuem/refs/heads/main/loader.lua"))()
