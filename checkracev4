@@ -1,0 +1,228 @@
+-- ============================================================
+-- BLOX FRUITS - RACE V4 DASHBOARD
+-- Chạy trên Delta X Global (hoặc executor hỗ trợ request)
+-- ============================================================
+
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local player = Players.LocalPlayer
+
+-- 🔗 THAY WEBHOOK URL CỦA BẠN VÀO ĐÂY
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1588213561971445871/mSBxGSljzlg1CqY6952SnHIrn_fSuiDdisDjlBJZ02jQk-oSC8OdOWSwjiY3VkxxO1uc"
+
+-- ============================================================
+-- 1. HÀM LẤY THÔNG TIN RACE
+-- ============================================================
+
+-- Lấy tên race hiện tại (Human, Shark, Cyborg, Ghoul, Dragon, v.v.)
+local function getRaceName()
+    local ok, race = pcall(function()
+        return player.Data.Race.Value
+    end)
+    return ok and race or "Unknown"
+end
+
+-- Lấy Tier V4 (Gear V4). Trong Blox Fruits, tier được lưu ở Data.Race.C
+local function getV4Tier()
+    local ok, tier = pcall(function()
+        return player.Data.Race.C.Value
+    end)
+    if ok and tier then
+        return tonumber(tier) or tier
+    end
+    return nil
+end
+
+-- Kiểm tra đã có Race V4 chưa (dựa vào Race.Value hoặc tier > 0)
+local function hasRaceV4()
+    local race = getRaceName()
+    local tier = getV4Tier()
+    -- Nếu tier > 0 thì chắc chắn đã V4
+    if tier and tonumber(tier) and tonumber(tier) > 0 then
+        return true
+    end
+    -- Một số trường hợp Race.Value có thể là "V4" (tùy phiên bản)
+    return string.find(tostring(race), "V4") ~= nil
+end
+
+-- Đếm số lượng Race V4 (số race đã đạt V4)
+-- Thử nhiều đường dẫn dữ liệu khác nhau để đảm bảo tương thích
+local function countV4Races()
+    -- Cách 1: Nếu có trường RaceV4Count
+    local ok, count = pcall(function()
+        return player.Data.RaceV4Count.Value
+    end)
+    if ok and count then
+        return tonumber(count) or 0
+    end
+
+    -- Cách 2: Duyệt qua folder Races (nếu có) và đếm những race có Version == "V4"
+    local ok2, racesFolder = pcall(function()
+        return player.Data.Races
+    end)
+    if ok2 and racesFolder then
+        local v4Count = 0
+        for _, raceObj in ipairs(racesFolder:GetChildren()) do
+            local version
+            pcall(function()
+                version = raceObj.Version.Value
+            end)
+            if version == "V4" then
+                v4Count = v4Count + 1
+            end
+        end
+        return v4Count
+    end
+
+    -- Cách 3: Nếu không tìm thấy, dựa vào tier hiện tại
+    local tier = getV4Tier()
+    if tier and tonumber(tier) and tonumber(tier) > 0 then
+        return 1 -- ít nhất 1 race đang V4
+    end
+
+    return 0
+end
+
+-- ============================================================
+-- 2. KIỂM TRA FULL GEAR (tùy chọn, dựa trên race hiện tại)
+-- ============================================================
+
+local GEAR_BY_RACE = {
+    Human = {"Last Resort", "Agility", "Water Body", "Heavenly Blood", "Energy Core", "Heightened Senses"},
+    Shark = {"Leviathan's Armor", "Typhoon", "Tidal Wave", "Ocean's Blessing"},
+    Cyborg = {"Mecha Might", "Energy Core", "Overdrive", "Plasma Cannon"},
+    Ghoul = {"Life Leech", "Nightwalker", "Carnage", "Blood Frenzy"},
+    Dragon = {"Dragon's Fury", "Ancient Bloodline", "Flame Trail"},
+    -- Bạn có thể bổ sung các race khác nếu cần
+}
+
+local function checkFullGear()
+    local race = getRaceName()
+    local required = GEAR_BY_RACE[race]
+    if not required then
+        return nil, "Không có dữ liệu gear cho race này"
+    end
+
+    local character = player.Character
+    local backpack = player.Backpack
+    if not character then
+        return false, "Nhân vật chưa load"
+    end
+
+    local found = {}
+    for _, item in ipairs(character:GetChildren()) do
+        if table.find(required, item.Name) then
+            table.insert(found, item.Name)
+        end
+    end
+    for _, item in ipairs(backpack:GetChildren()) do
+        if table.find(required, item.Name) then
+            table.insert(found, item.Name)
+        end
+    end
+
+    local missing = {}
+    for _, gear in ipairs(required) do
+        if not table.find(found, gear) then
+            table.insert(missing, gear)
+        end
+    end
+
+    if #missing == 0 then
+        return true, "Đã full gear"
+    else
+        return false, "Thiếu: " .. table.concat(missing, ", ")
+    end
+end
+
+-- ============================================================
+-- 3. GỬI WEBHOOK (có timeout an toàn cho Delta)
+-- ============================================================
+
+local function safeRequest(opts)
+    local result = nil
+    local finished = false
+
+    task.spawn(function()
+        local ok, res = pcall(function()
+            -- Delta hỗ trợ request(); fallback sang http_request nếu cần
+            local fn = request or http_request
+            return fn(opts)
+        end)
+        if ok then
+            result = res
+        end
+        finished = true
+    end)
+
+    local timeout = 5 -- giây
+    local start = os.clock()
+    while not finished and os.clock() - start < timeout do
+        task.wait(0.1)
+    end
+
+    if not finished then
+        warn("[Race V4] Webhook timeout sau " .. timeout .. " giây")
+        return nil
+    end
+    return result
+end
+
+local function sendDashboard()
+    local race = getRaceName()
+    local hasV4 = hasRaceV4()
+    local tier = getV4Tier()
+    local v4Count = countV4Races()
+    local gearOk, gearMsg = checkFullGear()
+
+    local tierText = tier and tostring(tier) or "N/A"
+    local v4StatusText = hasV4 and "✅ Đã có V4" or "❌ Chưa có V4"
+    local gearText = gearOk == nil and "⚪ " .. gearMsg
+        or (gearOk and "✅ " .. gearMsg or "⚠️ " .. gearMsg)
+
+    local embed = {
+        ["username"] = "Blox Fruits | Race V4 Dashboard",
+        ["avatar_url"] = "https://i.imgur.com/8Q9Z4qK.png", -- avatar tùy chọn
+        ["embeds"] = {{
+            ["title"] = "📊 Race V4 Status",
+            ["description"] = "Thông tin Race V4 của **" .. player.DisplayName .. "** (`" .. player.Name .. "`)",
+            ["color"] = hasV4 and 0x00FF88 or 0xFF4444,
+            ["fields"] = {
+                { ["name"] = "🧬 Race hiện tại", ["value"] = race, ["inline"] = true },
+                { ["name"] = "⚡ Trạng thái V4", ["value"] = v4StatusText, ["inline"] = true },
+                { ["name"] = "🔧 Tier (Gear V4)", ["value"] = tierText, ["inline"] = true },
+                { ["name"] = "📈 Số lượng Race V4", ["value"] = tostring(v4Count), ["inline"] = true },
+                { ["name"] = "🛡️ Full Gear", ["value"] = gearText, ["inline"] = false },
+            },
+            ["footer"] = {
+                ["text"] = "Kiểm tra lúc " .. os.date("%d/%m/%Y %H:%M:%S") .. " | Delta X Global"
+            },
+            ["timestamp"] = DateTime.now():ToIsoDate()
+        }}
+    }
+
+    local json = HttpService:JSONEncode(embed)
+    local res = safeRequest({
+        Url = WEBHOOK_URL,
+        Method = "POST",
+        Headers = { ["Content-Type"] = "application/json" },
+        Body = json
+    })
+
+    if res then
+        print("[Race V4] Đã gửi dashboard thành công!")
+    else
+        warn("[Race V4] Gửi webhook thất bại (có thể do timeout hoặc URL sai).")
+    end
+end
+
+-- ============================================================
+-- 4. CHẠY
+-- ============================================================
+
+-- Đợi dữ liệu player load xong
+if not player:FindFirstChild("Data") then
+    player:WaitForChild("Data", 10)
+end
+
+sendDashboard()
