@@ -21,14 +21,14 @@ getgenv().UserConfig = {
     GearByRace = { Human = "A-B-B", Mink = "A-B-B", Fishman = "A-B-B", Skypiea = "A-B-B", Ghoul = "A-B-B", Cyborg = "A-B-B" },
     ConfigId = "cfg_10a0ae16985a45c91200af90",
     Token = "K4C-06fddf03574ff53e",
-    Tier = 5,
+    Tier = 4,
     BoostFPS        = true,
     ["Ultra Blur"] = true,
     ["Ultra Blur Size"] = 56,
     FPS             = 15,
     CaptureGear     = true, 
     ["Farm Fragments"] = { CakePrince = true, MinFragments = 5000 },
-    Webhook = { Url = "", DoneTrial = true, DoneTier = true, Tier = 5 },
+    Webhook = { Url = "", DoneTrial = true, DoneTier = true, Tier = 4 },
     ["Training Islands"] = { "Tiki Outpost", "Ice Cream Island", "Haunted Castle", "Peanut Island" },
 }
 loadstring(game:HttpGet("https://bot.kurinian-hub.xyz/files/v2/loaders/KaitunV4.lua"))()
