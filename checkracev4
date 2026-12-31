@@ -1,5 +1,5 @@
 -- ============================================================
--- BLOX FRUITS - RACE V4 DASHBOARD (MINIMAL)
+-- BLOX FRUITS - RACE V4 DASHBOARD (FIXED V4 CHECK)
 -- Chạy trên Delta X Global (hoặc executor hỗ trợ request)
 -- ============================================================
 
@@ -42,19 +42,46 @@ local function getRaceDisplay()
     return RACE_DISPLAY[raw] or raw
 end
 
--- Kiểm tra đã có Race V4 chưa
+-- ============================================================
+-- 3. HÀM KIỂM TRA V4 (ĐA TẦNG, DỰA TRÊN SCRIPT CỘNG ĐỒNG)
+-- ============================================================
+
 local function hasRaceV4()
-    local ok, tier = pcall(function()
+    -- Cách 1: Kiểm tra player.RaceVersion (đáng tin cậy nhất)
+    -- Nguồn: script của enzinho2986
+    local ok1, raceVersion = pcall(function()
+        return player.RaceVersion.Value
+    end)
+    if ok1 and tostring(raceVersion) == "V4" then
+        return true, "RaceVersion"
+    end
+
+    -- Cách 2: Kiểm tra Character có RaceTransformed (đang trong trạng thái V4)
+    -- Nguồn: script của chapeudepalha260-lab
+    local character = player.Character
+    if character and character:FindFirstChild("RaceTransformed") then
+        return true, "RaceTransformed"
+    end
+
+    -- Cách 3: Kiểm tra Data.Race.C.Value (Tier Gear V4)
+    -- Nguồn: script của skirahub
+    local ok3, tier = pcall(function()
         return player.Data.Race.C.Value
     end)
-    if ok and tier and tonumber(tier) and tonumber(tier) > 0 then
-        return true
+    if ok3 and tonumber(tier) and tonumber(tier) > 0 then
+        return true, "Data.Race.C"
     end
-    return string.find(getRaceRaw(), "V4") ~= nil
+
+    -- Cách 4 (Fallback): Tên race chứa "V4"
+    if string.find(getRaceRaw(), "V4") then
+        return true, "RaceName"
+    end
+
+    return false, "None"
 end
 
 -- ============================================================
--- 3. GỬI WEBHOOK (TIMEOUT AN TOÀN CHO DELTA)
+-- 4. GỬI WEBHOOK (TIMEOUT AN TOÀN CHO DELTA)
 -- ============================================================
 
 local function safeRequest(opts)
@@ -86,15 +113,16 @@ local function safeRequest(opts)
 end
 
 -- ============================================================
--- 4. DASHBOARD
+-- 5. DASHBOARD
 -- ============================================================
 
 local function sendDashboard()
     local raceRaw = getRaceRaw()
     local raceDisplay = getRaceDisplay()
-    local hasV4 = hasRaceV4()
+    local hasV4, method = hasRaceV4()
 
     local v4StatusText = hasV4 and "✅ Đã có V4" or "❌ Chưa có V4"
+    local methodText = hasV4 and (" (Nguồn: " .. method .. ")") or ""
 
     -- Danh sách tất cả các tộc
     local allRaceLines = {}
@@ -115,7 +143,7 @@ local function sendDashboard()
             ["color"] = embedColor,
             ["fields"] = {
                 { ["name"] = "🧬 Tộc hiện tại", ["value"] = raceDisplay .. " (`" .. raceRaw .. "`)", ["inline"] = true },
-                { ["name"] = "⚡ Trạng thái V4", ["value"] = v4StatusText, ["inline"] = true },
+                { ["name"] = "⚡ Trạng thái V4", ["value"] = v4StatusText .. methodText, ["inline"] = true },
                 { ["name"] = "📋 Tất cả 7 tộc", ["value"] = allRaceText, ["inline"] = false },
             },
             ["footer"] = {
@@ -141,7 +169,7 @@ local function sendDashboard()
 end
 
 -- ============================================================
--- 5. CHẠY
+-- 6. CHẠY
 -- ============================================================
 
 if not player:FindFirstChild("Data") then
