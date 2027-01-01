@@ -1,1 +1,24 @@
-loadstring(game:HttpGet("https://zen-hub.site/ZenKaitunV4.lua"))()
+getgenv().config = {
+    Key = "ABCDXYZFAKE", -- Paste your key here
+    Language = "vi", -- "vi" / "en"
+    Enabled = true,
+    FPS = 60,
+    TweenSpeed = 200, -- Maximum 200
+    Team = "Marines",
+    AutoTrial = true,
+    AutoUpgradeRace = true,
+    Main = {
+        Account = {"theocooper432"}, --Usernames ex: {"ccc","lol"}
+        Tier = 5,
+        Gear = "A-B-A", -- A = Red, B = Blue
+    },
+    Help = { Account = {"WNL_FROST","ChiefGarnet9746"}, Reset = false },-- Usernames ex: {"ccc","lol"}
+    Fruit = { Random = false, Store = false },
+    Webhook = { Enabled = false, Url = "", PingMode = "Không ping", UserId = "" },
+    trainingAreas = "Bone", -- "Bone" or "Cake"
+    HopNear = true, -- Hop when another player is within 500 studs during training
+    HopFullMoon = true, -- Search Full Moon first when ready for Trial
+    HopNearFullMoon = false, -- Search Near Full Moon (up to ~6 min early) if enabled
+
+}
+loadstring(game:HttpGet("https://raw.githubusercontent.com/realkidhub/realkid/refs/heads/main/RealKidKaiTunV4.lua"))()
